@@ -1,0 +1,3 @@
+[hooks.apply.post]
+command = "/bin/sh"
+args = ["-c", 'exec /bin/sh "${SSHPOD_TEST_WORKSPACE:?Run inside the test workspace}/.devcontainer/chezmoi-post-apply.sh"']

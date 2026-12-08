@@ -1,0 +1,9 @@
+ansible-core
+ansible-lint
+netaddr
+passlib
+jmespath
+dnspython
+hvac
+codespell
+psycopg[binary]

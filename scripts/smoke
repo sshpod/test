@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+fail() {
+    printf '%s\n' "$1" >&2
+    exit 1
+}
+
+[ "${SSHPOD_TEST_PROFILE:-}" = smoke ] || fail 'Missing container environment'
+[ "$(pwd -P)" = "${SSHPOD_TEST_WORKSPACE:-}" ] || fail 'Unexpected workspace directory'
+[ "$(id -un)" = vscode ] || fail 'Expected to run as the vscode user'
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sshpod-test"
+[ -f "$state_dir/created" ] || fail 'Missing postCreateCommand marker'
+[ -f "$state_dir/started" ] || fail 'Missing postStartCommand marker'
+case "${1:-}" in
+    '') ;;
+    --attached) [ -f "$state_dir/attached" ] || fail 'Missing postAttachCommand marker' ;;
+    *) fail 'Usage: ./scripts/smoke [--attached]' ;;
+esac
+
+probe=$(mktemp .sshpod-write-test.XXXXXXXX) || fail 'Workspace is not writable'
+rm -- "$probe"
+printf 'Workspace checks passed in %s\n' "$PWD"

@@ -1,0 +1,52 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    printf '%s\n' 'Usage: ./scripts/dev-up [--verbose] [--rebuild] [workspace]' \
+        '   Set SSHPOD_PROVIDER to use a different registered local provider.' \
+        '   Set SSHPOD_BIN to use a specific sshpod executable.'
+}
+
+verbose=false
+action=up
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --verbose) verbose=true ;;
+        --rebuild) action=rebuild ;;
+        -*) usage >&2; exit 2 ;;
+        *) break ;;
+    esac
+    shift
+done
+if [ "$#" -gt 1 ]; then
+    usage >&2
+    exit 2
+fi
+
+project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
+workspace=${1:-sshpod-test}
+provider=${SSHPOD_PROVIDER:-local}
+sshpod_bin=${SSHPOD_BIN:-sshpod}
+if ! command -v "$sshpod_bin" >/dev/null 2>&1; then
+    printf 'sshpod executable not found (%s). Install sshpod or set SSHPOD_BIN.\n' "$sshpod_bin" >&2
+    exit 1
+fi
+
+cd "$project_dir"
+if [ "$verbose" = false ]; then
+    exec "$sshpod_bin" "$action" "$workspace" --provider "$provider"
+fi
+
+log_path=$(mktemp .devcontainer/.postcreate.XXXXXXXX)
+trap 'rm -f -- "$log_path"' EXIT
+export SSHPOD_SETUP_LOG="${log_path##*/}"
+
+"$sshpod_bin" "$action" "$workspace" --provider "$provider" &
+sshpod_pid=$!
+trap 'kill "$sshpod_pid" 2>/dev/null || :; wait "$sshpod_pid" 2>/dev/null || :; exit 130' HUP INT TERM
+
+tail_status=0
+tail -n +1 -s 0.1 --pid="$sshpod_pid" -f -- "$log_path" || tail_status=$?
+wait "$sshpod_pid"
+exit "$tail_status"

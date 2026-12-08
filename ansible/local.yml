@@ -1,0 +1,9 @@
+---
+- name: Verify the local infrastructure workspace
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Report the Ansible version
+      ansible.builtin.debug:
+        msg: "Ansible {{ ansible_version.full }} is available in the workspace."

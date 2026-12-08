@@ -1,0 +1,120 @@
+[tools]
+"github:nbari/slick" = "latest"
+1password-cli = "latest"
+agy = "latest"
+atuin = "latest"
+bat = "latest"
+chezmoi = "latest"
+"npm:@anthropic-ai/claude-code" = { version = "latest", allow_builds = [
+  "@anthropic-ai/claude-code",
+] }
+# Keep the rebuild independent of the npm latest tag and tarball publish timing.
+"npm:@github/copilot" = { version = "1.0.122", allow_builds = [
+  "@github/copilot",
+] }
+"npm:@openai/codex" = "latest"
+difftastic = "latest"
+direnv = "latest"
+eza = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+gitleaks = "8.30.1"
+go = "1.27"
+helm = "latest"
+herdr = "latest"
+k9s = "latest"
+kubectl = "latest"
+node = "lts"
+pre-commit = "4.7.0"
+python = "3.15"
+ripgrep = "latest"
+rust = "stable"
+sops = "latest"
+opentofu = "1.13.10"   # same pin as the k8s repo
+tree-sitter = "latest"
+vault = "latest"
+xh = "latest"
+
+[env]
+EDITOR = "nvim"
+VISUAL = "nvim"
+DISABLE_AUTOUPDATER = "1"
+
+# Codex is installed and updated by Mise. Disable its package-manager update
+# prompt, which cannot safely update a Mise-owned installation.
+[wrappers.codex]
+command = "mise"
+args = ["exec", "--", "codex", "--config", "check_for_update_on_startup=false"]
+
+[tasks.env]
+description = "Show infrastructure tool versions"
+run = """
+python --version
+chezmoi --version
+ansible --version
+ansible-lint --version
+tofu version
+kubectl version --client
+helm version --short
+agy --version
+codex --version
+claude --version
+copilot --version
+psql --version
+valkey-cli --version
+tig --version
+"""
+
+[tasks."ansible:lint"]
+description = "Lint Ansible content"
+run = "ansible-lint ansible"
+
+[tasks."ansible:syntax"]
+description = "Syntax-check an Ansible playbook or the local example"
+run = "ansible-playbook --syntax-check \"$usage_playbook\""
+usage = 'arg "<playbook>" default="ansible/local.yml"'
+
+[tasks."ansible:check"]
+description = "Check an Ansible playbook or the local example"
+run = "ansible-playbook --check --diff \"$usage_playbook\""
+usage = 'arg "<playbook>" default="ansible/local.yml"'
+
+[tasks."tofu:check"]
+description = "Check formatting and validate the OpenTofu example"
+run = ["tofu fmt -check -recursive opentofu", "tofu -chdir=opentofu validate"]
+
+[tasks."security:scan"]
+description = "Scan the repository for hardcoded secrets"
+run = "gitleaks dir --redact --verbose ."
+
+[tasks.check]
+description = "Run safe local repository checks"
+depends = [
+  "env",
+  "security:scan",
+  "ansible:lint",
+  "ansible:syntax",
+  "tofu:check",
+]
+
+[tasks."deps:update"]
+description = "Update Mise tools and Ansible dependencies"
+run = """
+mise self-update --yes
+mise upgrade --yes
+python -m pip install --upgrade pip
+python -m pip install --upgrade -r ansible/requirements.txt
+mise reshim
+"""
+
+[tasks."codex:update"]
+description = "Update the Mise-managed Codex CLI"
+run = """
+mise upgrade --yes "npm:@openai/codex"
+mise reshim
+codex --version
+"""
+
+[settings]
+minimum_release_age = "0d"

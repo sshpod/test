@@ -1,0 +1,31 @@
+{
+  "name": "sshpod test workspace",
+  "image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "containerUser": "vscode",
+  "remoteUser": "vscode",
+  "runArgs": [
+    "--userns=keep-id:uid=1000,gid=1000"
+  ],
+  "containerEnv": {
+    "SSHPOD_TEST_PROFILE": "smoke"
+  },
+  "remoteEnv": {
+    "SSHPOD_TEST_WORKSPACE": "${containerWorkspaceFolder}",
+    "PATH": "/home/vscode/.local/bin:/home/vscode/.local/share/mise/shims:${containerEnv:PATH}",
+    "SHELL": "/usr/bin/zsh",
+    "DEVPOD_DOTFILES": "${localEnv:DEVPOD_DOTFILES}",
+    "SSHPOD_SETUP_LOG": "${localEnv:SSHPOD_SETUP_LOG}"
+  },
+  "postCreateCommand": [
+    "/bin/bash",
+    ".devcontainer/postcreate.sh"
+  ],
+  "postStartCommand": [
+    "/bin/sh",
+    ".devcontainer/post-start.sh"
+  ],
+  "postAttachCommand": [
+    "/bin/sh",
+    ".devcontainer/post-attach.sh"
+  ]
+}
