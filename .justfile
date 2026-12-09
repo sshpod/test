@@ -1,21 +1,8 @@
-sshpod_source := absolute_path(justfile_directory() / "../sshpod")
-build_dir := sshpod_source / "target"
-export SSHPOD_BIN := build_dir / "debug/sshpod"
+# Use the installed sshpod; set SSHPOD_BIN to test another build.
+export SSHPOD_BIN := env("SSHPOD_BIN", "sshpod")
 
 default:
     @just --list
-
-# Build sshpod from the sibling checkout and use it in the recipes.
-build:
-    @cargo build --locked --manifest-path {{ quote(sshpod_source / "Cargo.toml") }} --target-dir {{ quote(build_dir) }}
-
-# Build sshpod and print the executable path for export in your shell.
-bin: build
-    @printf '%s\n' "$SSHPOD_BIN"
-
-# Register the local provider in the example config directory once.
-create-provider-example:
-    @. ./.envrc && "$SSHPOD_BIN" provider add "$SSHPOD_PROVIDER" --type local
 
 # Lint the launcher, smoke check, and container hooks.
 check:
@@ -24,9 +11,20 @@ check:
         .devcontainer/chezmoi-post-apply.sh .devcontainer/configure-git.sh
 
 # Test create, attach, restart, and delete using rootless Podman.
-test: build
+test:
     #!/bin/sh
     set -eu
+
+    if ! command -v "$SSHPOD_BIN" >/dev/null 2>&1; then
+        printf 'sshpod executable not found (%s). Install sshpod or set SSHPOD_BIN.\n' "$SSHPOD_BIN" >&2
+        exit 1
+    fi
+    for tool in podman script timeout; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            printf '%s not found. See the README requirements.\n' "$tool" >&2
+            exit 1
+        fi
+    done
 
     if [ "$(podman info --format '{{{{.Host.Security.Rootless}}')" != true ]; then
         printf '%s\n' 'Run this test as a user with working rootless Podman.' >&2
@@ -42,8 +40,8 @@ test: build
 
     cleanup() {
         if "$SSHPOD_BIN" delete "$test_workspace" --provider "$SSHPOD_PROVIDER"; then
-            rm -f -- "$XDG_CONFIG_HOME/sshpod/config.yaml" "$XDG_CONFIG_HOME/sshpod/config.lock"
-            rmdir -- "$XDG_CONFIG_HOME/sshpod" "$XDG_CONFIG_HOME"
+            # The directory came from mktemp above and also holds sshpod's workspace logs.
+            rm -rf -- "$XDG_CONFIG_HOME"
         else
             printf 'Cleanup failed. Test config kept in %s\n' "$XDG_CONFIG_HOME" >&2
             return 1

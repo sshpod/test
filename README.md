@@ -1,28 +1,93 @@
 # sshpod test workspace
 
-This example uses the files in your current checkout, including local edits.
-It exercises rootless Podman, a writable Dev Container workspace, lifecycle
-hooks, and an interactive shell with an infrastructure toolchain.
+This example exercises sshpod with rootless Podman, a writable Dev Container
+workspace, lifecycle hooks, and an interactive shell with an infrastructure
+toolchain. It uses a released sshpod binary, so you don't need to build
+sshpod or install Rust.
+
+## Requirements
+
+Run everything on the Linux host that runs Podman, as your regular account
+without `sudo`. The host needs:
+
+- sshpod, installed as described in the next section
+- rootless Podman
+- [Just](https://github.com/casey/just), to run the automated test
+- util-linux `script` and `timeout`, for the automated test. On Fedora,
+  `script` is in the `util-linux-script` package. On Fedora Atomic, install it
+  with `rpm-ostree install util-linux-script`.
+- outbound access to pull the base image and to download Debian packages,
+  Mise tools, and Python dependencies
+
+Check that Podman runs rootless. The command should print `true`.
+
+```sh
+podman info --format '{{.Host.Security.Rootless}}'
+```
+
+On SELinux hosts such as Fedora, the `workspaceMount` in
+`.devcontainer/devcontainer.json` uses the `z` option. It relabels the
+checkout so the container can read it. Without it, the creation hook fails
+with `Permission denied`. Podman ignores the option where SELinux is
+disabled.
+
+## Install sshpod
+
+Choose one of the following methods.
+
+**Mise (recommended).** Mise downloads the prebuilt release binary, so
+nothing is compiled. Install sshpod globally:
+
+```sh
+mise use -g github:sshpod/sshpod@0.3.0
+```
+
+Or add it to your global Mise configuration, `~/.config/mise/config.toml`,
+and run `mise install`:
+
+```toml
+[tools]
+"github:sshpod/sshpod" = "0.3.0"
+```
+
+Don't add sshpod to this checkout's `mise.toml`. That file defines the
+toolchain that is installed **inside the container**.
+
+Pin the version as shown. If your Mise configuration sets
+`minimum_release_age`, `latest` can resolve to an older release.
+
+**Cargo.** This builds sshpod from crates.io and needs the Rust toolchain:
+
+```sh
+cargo install sshpod --locked
+```
+
+**Release packages.** Download a `.deb`, `.rpm`, or `.tar.gz` package from
+the [sshpod releases](https://github.com/sshpod/sshpod/releases) page.
+
+Confirm that sshpod is on your `PATH`:
+
+```sh
+sshpod --version
+```
+
+To test another build, such as a local sshpod checkout, set `SSHPOD_BIN` to
+its executable. The `just` recipes and `./scripts/dev-up` use it in place of
+the `sshpod` command on your `PATH`.
 
 ## Run the automated test
 
-After SSHing into the Linux host, run these commands in the test checkout.
+From the test checkout on the Linux host, run:
 
 ```sh
-cd /home/devops/projects/sshpod/test
 just test
 ```
 
-The test builds sshpod from the sibling `../sshpod` checkout, then creates a
-workspace with a temporary config. It checks the writable checkout,
+The test registers a `local` provider in a temporary config directory, so it
+doesn't change your sshpod configuration. It checks the writable checkout,
 interactive attach, stop/start, the local Ansible playbook, and the OpenTofu
-example before deleting the container. It needs
-Just, the Rust toolchain, rootless Podman, util-linux `script`, and `timeout`.
-Run `just check` separately to lint the scripts with ShellCheck.
-
-Run `just build` to compile without starting a workspace. The recipes use
-that build automatically. To use the same binary in your own shell, run
-`SSHPOD_BIN=$(just bin)` followed by `export SSHPOD_BIN`.
+example, and then deletes the container. Run `just check` separately to lint
+the scripts with ShellCheck.
 
 ## 1. Connect to the Linux host for manual testing
 
@@ -33,41 +98,19 @@ From your client machine, connect as the user who will run Podman. Replace
 ssh your-ssh-alias
 ```
 
-Run the next commands **in that SSH terminal on the Linux host**. In this
-workflow, sshpod uses a **local** provider because Podman runs on the same
-machine as the sshpod command. Use your regular account without `sudo`.
-The host needs rootless Podman and outbound access to pull the base image
-and download Debian packages, Mise tools, and Python dependencies. The first
-start takes longer while the creation hook installs the toolchain.
+Run the next commands **in that SSH terminal on the Linux host**, in the test
+checkout. In this workflow, sshpod uses a **local** provider because Podman
+runs on the same machine as the sshpod command. The first start takes longer
+while the creation hook installs the toolchain.
+
+## 2. Register the provider and start
+
+Register a local provider named `local` once. `./scripts/dev-up` uses this
+provider by default. To use a different registered provider, set
+`SSHPOD_PROVIDER`.
 
 ```sh
-cd /home/devops/projects/sshpod/test
-podman info --format '{{.Host.Security.Rootless}}'
-```
-
-The Podman command should print `true`. You'll also need Just and the Rust
-toolchain on the host.
-
-## 2. Load the test settings, register the provider, and start
-
-Load `.envrc` in the host terminal. It builds sshpod from `../sshpod`,
-exports the binary path, and selects the `example-local` provider and
-`$HOME/.config/sshpod-test-example` config directory.
-
-```sh
-. ./.envrc
-"$SSHPOD_BIN" --version
-```
-
-If you use direnv with its shell hook enabled, run `direnv allow` once to load
-these settings automatically when you enter this checkout.
-
-Register the example provider once per test config directory. This recipe
-loads `.envrc` itself, so you can also run it before loading the settings
-in your host terminal.
-
-```sh
-just create-provider-example
+sshpod provider add local --type local
 ```
 
 To start a new workspace with live output from the provisioning script, run:
@@ -83,7 +126,7 @@ writable layer and preserves the bind-mounted checkout.
 Check the workspace from the host terminal.
 
 ```sh
-"$SSHPOD_BIN" status sshpod-test --provider "$SSHPOD_PROVIDER"
+sshpod status sshpod-test --provider local
 ```
 
 Look for `State: running`. The base image can emit a metadata warning.
@@ -97,8 +140,8 @@ workspace directory, the non-root user, the create and start hooks, and
 write access to the checkout.
 
 ```sh
-"$SSHPOD_BIN" exec sshpod-test --provider "$SSHPOD_PROVIDER" -- ./scripts/smoke
-"$SSHPOD_BIN" ssh sshpod-test --provider "$SSHPOD_PROVIDER"
+sshpod exec sshpod-test --provider local -- ./scripts/smoke
+sshpod ssh sshpod-test --provider local
 ```
 
 You are now **inside the container**. Run these commands to check your
@@ -115,7 +158,7 @@ which loads the Slick prompt from the default dotfiles. Back on the host, check 
 opening the shell ran the attach hook.
 
 ```sh
-"$SSHPOD_BIN" exec sshpod-test --provider "$SSHPOD_PROVIDER" -- ./scripts/smoke --attached
+sshpod exec sshpod-test --provider local -- ./scripts/smoke --attached
 ```
 
 ## 4. Restart or clean up
@@ -124,16 +167,16 @@ To check that the same workspace starts again, stop it, rerun the launcher,
 and repeat the smoke check.
 
 ```sh
-"$SSHPOD_BIN" down sshpod-test --provider "$SSHPOD_PROVIDER"
+sshpod down sshpod-test --provider local
 ./scripts/dev-up
-"$SSHPOD_BIN" exec sshpod-test --provider "$SSHPOD_PROVIDER" -- ./scripts/smoke
+sshpod exec sshpod-test --provider local -- ./scripts/smoke
 ```
 
 When you finish testing, remove the container. Edits in the mounted checkout
 remain on the host.
 
 ```sh
-"$SSHPOD_BIN" delete sshpod-test --provider "$SSHPOD_PROVIDER"
+sshpod delete sshpod-test --provider local
 ```
 
 ## Try the infrastructure tools

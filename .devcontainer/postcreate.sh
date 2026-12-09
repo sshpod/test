@@ -54,11 +54,6 @@ EOF
 grep -qxF -f /etc/profile.d/mise.sh "$HOME/.zshenv" 2>/dev/null ||
     cat /etc/profile.d/mise.sh >> "$HOME/.zshenv"
 
-# The checkout's .envrc selects host-side sshpod settings.
-if [[ -f .envrc ]]; then
-    mise exec -- direnv deny "$workspace_dir"
-fi
-
 printf '\n%s\n' 'Applying dotfiles with Chezmoi'
 dotfiles_repo="${DEVPOD_DOTFILES:-https://github.com/nbari/dotfiles-devpod.git}"
 mise exec -- chezmoi init --apply --force -- "$dotfiles_repo"

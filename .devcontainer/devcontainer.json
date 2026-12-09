@@ -4,7 +4,12 @@
   "containerUser": "vscode",
   "remoteUser": "vscode",
   "runArgs": [
-    "--userns=keep-id:uid=1000,gid=1000"
+    "--userns=keep-id",
+    "--security-opt",
+    "label=disable",
+    "--network=host",
+    "--cap-add=NET_RAW",
+    "--init"
   ],
   "containerEnv": {
     "SSHPOD_TEST_PROFILE": "smoke"
@@ -16,6 +21,10 @@
     "DEVPOD_DOTFILES": "${localEnv:DEVPOD_DOTFILES}",
     "SSHPOD_SETUP_LOG": "${localEnv:SSHPOD_SETUP_LOG}"
   },
+  // "z" relabels the checkout for containers on SELinux hosts such as Fedora.
+  // Podman ignores it where SELinux is disabled.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/sshpod-test,type=bind,z",
+  "workspaceFolder": "/workspaces/sshpod-test",
   "postCreateCommand": [
     "/bin/bash",
     ".devcontainer/postcreate.sh"
