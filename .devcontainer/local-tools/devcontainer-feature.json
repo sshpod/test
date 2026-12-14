@@ -1,0 +1,17 @@
+{
+  "id": "local-tools",
+  "version": "1.0.0",
+  "name": "sshpod local test Feature",
+  "description": "Exercises local Feature staging, manifest validation, and Feature-level runtime metadata.",
+  "options": {
+    "marker": {
+      "type": "string",
+      "default": "sshpod-local-feature",
+      "description": "Marker text written to /etc/sshpod-local-feature"
+    }
+  },
+  "init": true,
+  "containerEnv": {
+    "SSHPOD_LOCAL_FEATURE": "enabled"
+  }
+}

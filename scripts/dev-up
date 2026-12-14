@@ -34,15 +34,19 @@ if ! command -v "$sshpod_bin" >/dev/null 2>&1; then
 fi
 
 cd "$project_dir"
+set -- "$action" "$workspace" --provider "$provider" \
+    --allow cap-add:NET_RAW \
+    --allow selinux-label-disable \
+    --allow raw-run-args
 if [ "$verbose" = false ]; then
-    exec "$sshpod_bin" "$action" "$workspace" --provider "$provider"
+    exec "$sshpod_bin" "$@"
 fi
 
 log_path=$(mktemp .devcontainer/.postcreate.XXXXXXXX)
 trap 'rm -f -- "$log_path"' EXIT
 export SSHPOD_SETUP_LOG="${log_path##*/}"
 
-"$sshpod_bin" "$action" "$workspace" --provider "$provider" &
+"$sshpod_bin" "$@" &
 sshpod_pid=$!
 trap 'kill "$sshpod_pid" 2>/dev/null || :; wait "$sshpod_pid" 2>/dev/null || :; exit 130' HUP INT TERM
 

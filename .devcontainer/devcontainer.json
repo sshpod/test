@@ -1,30 +1,161 @@
 {
+  "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
   "name": "sshpod test workspace",
   "image": "mcr.microsoft.com/devcontainers/base:trixie",
   "containerUser": "vscode",
   "remoteUser": "vscode",
+  "updateRemoteUserUID": true,
+  "userEnvProbe": "loginInteractiveShell",
+  "overrideCommand": true,
+  "shutdownAction": "none",
+  "init": true,
+  "capAdd": [
+    "NET_RAW"
+  ],
+  "securityOpt": [
+    "label=disable"
+  ],
   "runArgs": [
-    "--userns=keep-id",
-    "--security-opt",
-    "label=disable",
-    "--network=host",
-    "--cap-add=NET_RAW",
-    "--init"
+    "--shm-size=256m",
+    "--pids-limit=4096",
+    "--ulimit=nofile=1024:4096",
+    "--hostname=sshpod-test"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "./local-tools": {
+      "marker": "sshpod-local-feature"
+    }
+  },
+  "overrideFeatureInstallOrder": [
+    "ghcr.io/devcontainers/features/github-cli:1",
+    "./local-tools"
   ],
   "containerEnv": {
-    "SSHPOD_TEST_PROFILE": "smoke"
+    "SSHPOD_TEST_PROFILE": "smoke",
+    "EDITOR": "nvim",
+    "VISUAL": "nvim",
+    "MISE_DATA_DIR": "/home/vscode/.local/share/mise",
+    "MISE_CONFIG_DIR": "/home/vscode/.config/mise",
+    "MISE_CACHE_DIR": "/home/vscode/.cache/mise",
+    "XDG_RUNTIME_DIR": "/run/user/1000"
   },
   "remoteEnv": {
     "SSHPOD_TEST_WORKSPACE": "${containerWorkspaceFolder}",
+    "SSHPOD_DEVCONTAINER_ID": "${devcontainerId}",
     "PATH": "/home/vscode/.local/bin:/home/vscode/.local/share/mise/shims:${containerEnv:PATH}",
     "SHELL": "/usr/bin/zsh",
     "DEVPOD_DOTFILES": "${localEnv:DEVPOD_DOTFILES}",
-    "SSHPOD_SETUP_LOG": "${localEnv:SSHPOD_SETUP_LOG}"
+    "SSHPOD_SETUP_LOG": "${localEnv:SSHPOD_SETUP_LOG}",
+    "SSHPOD_REMOVED_VAR": null
   },
-  // "z" relabels the checkout for containers on SELinux hosts such as Fedora.
-  // Podman ignores it where SELinux is disabled.
+  "mounts": [
+    "type=tmpfs,destination=/tmp,tmpfs-mode=1777",
+    "type=tmpfs,destination=/run/user/1000,tmpfs-size=128m,tmpfs-mode=0700,U=true",
+    "type=tmpfs,destination=/run/secrets,tmpfs-size=16m,tmpfs-mode=0700,U=true",
+    {
+      "source": "infra-mise-data",
+      "target": "/home/vscode/.local/share/mise",
+      "type": "volume"
+    },
+    {
+      "source": "infra-mise-cache",
+      "target": "/home/vscode/.cache/mise",
+      "type": "volume"
+    },
+    {
+      "source": "infra-nvim-data",
+      "target": "/home/vscode/.local/share/nvim",
+      "type": "volume"
+    },
+    {
+      "source": "infra-nvim-state",
+      "target": "/home/vscode/.local/state/nvim",
+      "type": "volume"
+    },
+    {
+      "source": "infra-nvim-cache",
+      "target": "/home/vscode/.cache/nvim",
+      "type": "volume"
+    },
+    {
+      "source": "infra-atuin-data",
+      "target": "/home/vscode/.local/share/atuin",
+      "type": "volume"
+    },
+    {
+      "source": "infra-codex-home",
+      "target": "/home/vscode/.codex",
+      "type": "volume"
+    },
+    {
+      "source": "infra-claude-home",
+      "target": "/home/vscode/.claude",
+      "type": "volume"
+    },
+    {
+      "source": "infra-copilot-home",
+      "target": "/home/vscode/.copilot",
+      "type": "volume"
+    },
+    {
+      "source": "infra-ssh-known-hosts",
+      "target": "/home/vscode/.local/state/ssh",
+      "type": "volume"
+    }
+  ],
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/sshpod-test,type=bind,z",
   "workspaceFolder": "/workspaces/sshpod-test",
+  "forwardPorts": [
+    8080,
+    3000
+  ],
+  "portsAttributes": {
+    "8080": {
+      "label": "HTTP service",
+      "protocol": "http",
+      "onAutoForward": "notify",
+      "requireLocalPort": false
+    },
+    "3000": {
+      "label": "App preview",
+      "protocol": "http",
+      "onAutoForward": "silent"
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "notify"
+  },
+  "appPort": [
+    "127.0.0.1:18081:8080/tcp"
+  ],
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb",
+    "storage": "10gb"
+  },
+  "initializeCommand": [
+    "/bin/sh",
+    "-c",
+    "printf 'initializeCommand on provider host\\n'"
+  ],
+  "onCreateCommand": [
+    "/bin/sh",
+    "-c",
+    "printf 'onCreateCommand completed\\n'"
+  ],
+  "updateContentCommand": {
+    "check-workspace": [
+      "test",
+      "-d",
+      "${containerWorkspaceFolder}"
+    ],
+    "log-marker": [
+      "/bin/sh",
+      "-c",
+      "printf 'updateContentCommand completed\\n'"
+    ]
+  },
   "postCreateCommand": [
     "/bin/bash",
     ".devcontainer/postcreate.sh"
@@ -36,5 +167,25 @@
   "postAttachCommand": [
     "/bin/sh",
     ".devcontainer/post-attach.sh"
-  ]
+  ],
+  "waitFor": "postStartCommand",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "zsh"
+      },
+      "extensions": [
+        "redhat.ansible",
+        "opentofu.vscode-opentofu"
+      ]
+    },
+    "sshpod": {
+      "profile": "full-options"
+    }
+  },
+  "secrets": {
+    "ANSIBLE_VAULT_PASSWORD": {
+      "description": "Vault password file delivered via sshpod secret map or secret put"
+    }
+  }
 }

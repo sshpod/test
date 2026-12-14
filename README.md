@@ -10,8 +10,9 @@ sshpod or install Rust.
 Run everything on the Linux host that runs Podman, as your regular account
 without `sudo`. The host needs:
 
-- sshpod, installed as described in the next section
+- sshpod (`>= 0.4.0`), installed as described in the next section
 - rootless Podman
+- [`@devcontainers/cli`](https://github.com/devcontainers/cli) (`>= 0.92.0`, `devcontainer` on `PATH`), required for the Dev Container Features declared in `.devcontainer/devcontainer.json`
 - [Just](https://github.com/casey/just), to run the automated test
 - util-linux `script` and `timeout`, for the automated test. On Fedora,
   `script` is in the `util-linux-script` package. On Fedora Atomic, install it
@@ -39,7 +40,7 @@ Choose one of the following methods.
 nothing is compiled. Install sshpod globally:
 
 ```sh
-mise use -g github:sshpod/sshpod@0.3.0
+mise use -g github:sshpod/sshpod@0.4.0
 ```
 
 Or add it to your global Mise configuration, `~/.config/mise/config.toml`,
@@ -47,7 +48,7 @@ and run `mise install`:
 
 ```toml
 [tools]
-"github:sshpod/sshpod" = "0.3.0"
+"github:sshpod/sshpod" = "0.4.0"
 ```
 
 Don't add sshpod to this checkout's `mise.toml`. That file defines the
@@ -214,11 +215,209 @@ chezmoi --config .devcontainer/chezmoi.toml apply
 
 The launcher exercises the files in the current checkout. Once the example is
 published, register an SSH provider from your client machine and try a fresh
-workspace with `--repo`. The SSH host needs Git, rootless Podman, and access to
-the repository and the image registry.
+workspace with `--repo`. The SSH host needs Git, rootless Podman,
+`@devcontainers/cli` (`>= 0.92.0`), and access to the repository and the image
+registry.
 
 ```sh
 sshpod provider add example-ssh --type ssh --host your-ssh-alias
-sshpod up sshpod-test --provider example-ssh --repo https://github.com/sshpod/test.git
+sshpod up sshpod-test --provider example-ssh \
+  --repo https://github.com/sshpod/test.git \
+  --allow cap-add:NET_RAW \
+  --allow selinux-label-disable \
+  --allow raw-run-args
 sshpod exec sshpod-test --provider example-ssh -- ./scripts/smoke
+```
+
+---
+
+## Full CLI & Dev Container testing reference (`sshpod 0.4.0`)
+
+This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.4.0`.
+
+### Index
+
+1. [Configuration profiles & options summary](#1-configuration-profiles--options-summary)
+2. [Providers & preflight (`provider`, `doctor`, `check`)](#2-providers--preflight-provider-doctor-check)
+3. [Workspace lifecycle (`up`, `list`, `status`, `logs`, `down`, `rebuild`, `pull`, `delete`)](#3-workspace-lifecycle-up-list-status-logs-down-rebuild-pull-delete)
+4. [Sessions & access (`ssh`, `exec`, `customizations`, `ssh-config`)](#4-sessions--access-ssh-exec-customizations-ssh-config)
+5. [Port publishing & forwarding (`appPort`, `forward`)](#5-port-publishing--forwarding-appport-forward)
+6. [Session secrets (`secret map/unmap/maps`, `secret put/rm`, `status --secrets`)](#6-session-secrets-secret-mapunmapmaps-secret-putrm-status---secrets)
+7. [Host-network profile & `--config` selection](#7-host-network-profile--config-selection)
+
+### 1. Configuration profiles & options summary
+
+| Profile | Path | Purpose | Required `--allow` grants |
+| --- | --- | --- | --- |
+| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.4.0` properties (OCI + local `features`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts`, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
+| Host network | `.devcontainer/host-net/devcontainer.json` | Exercises `--config`, `--network=host`, and `--userns=keep-id` (kept separate because `--network=host` is mutually exclusive with `forwardPorts`/`appPort`/`forward`, and `--userns=keep-id` disables `--recover`). | `host-network`, `cap-add:NET_RAW`, `selinux-label-disable` |
+
+Notes on `.devcontainer/devcontainer.json`:
+
+- Uses `"type=tmpfs,destination=/run/user/1000,tmpfs-size=128m,tmpfs-mode=0700,U=true"` and `"type=tmpfs,destination=/run/secrets,tmpfs-size=16m,tmpfs-mode=0700,U=true"` in `"mounts"` (`runArgs` only accepts typed runtime flags and vetted raw options), plus `"type=tmpfs,destination=/tmp,tmpfs-mode=1777"` so `/tmp` keeps sticky `1777` permissions after multi-Feature Podman builds.
+- Uses an OCI Feature (`ghcr.io/devcontainers/features/github-cli:1`) and a local Feature (`./local-tools` in `.devcontainer/local-tools/`, which also pre-creates nested volume parent directories owned by `vscode`). Install `@devcontainers/cli` (`>= 0.92.0`) on the provider before running `up`.
+- Automatic client secret file delivery uses `sshpod secret map` under `/run/sshpod-secrets/files/`; one-time manual delivery uses `sshpod secret put` under `/run/secrets/`.
+- Uses top-level `init`, `capAdd`, and `securityOpt`, vetted `runArgs` (`--shm-size`, `--pids-limit`, `--ulimit`, `--hostname`), and omits `--network=host` and `--userns=keep-id` so `forwardPorts`, `appPort`, `sshpod forward`, and `--recover` all work out of the box.
+- Keeps `SSHPOD_TEST_PROFILE`, `SSHPOD_TEST_WORKSPACE`, `post-attach.sh`, and `DEVPOD_DOTFILES`/`SSHPOD_SETUP_LOG` compatible with `./scripts/smoke`; use `sshpod ssh --git-identity` / `sshpod exec --git-identity` to supply Git identity per session.
+
+To avoid passing `--allow` on every `up`/`rebuild`, you can persist grants per provider in `$XDG_CONFIG_HOME/sshpod/config.yaml` (or `~/.config/sshpod/config.yaml`):
+
+```yaml
+providers:
+  local:
+    type: local
+    allow:
+      - cap-add:NET_RAW
+      - selinux-label-disable
+      - raw-run-args
+```
+
+### 2. Providers & preflight (`provider`, `doctor`, `check`)
+
+```sh
+# Register and inspect providers
+sshpod provider add local --type local
+sshpod provider add vm --type ssh --host <ssh-alias> --podman podman
+sshpod provider list
+sshpod provider list --output json
+
+# Check local Podman and provider readiness
+sshpod doctor
+sshpod doctor --provider local
+sshpod doctor --provider local --output json
+
+# Validate primary and nested Dev Container configs statically + against a provider
+sshpod check
+sshpod check --provider local
+sshpod check --config .devcontainer/host-net/devcontainer.json --provider local
+```
+
+### 3. Workspace lifecycle (`up`, `list`, `status`, `logs`, `down`, `rebuild`, `pull`, `delete`)
+
+```sh
+# Create and start with one-run approvals and optional agent forwarding
+sshpod up sshpod-test --provider local \
+  --allow cap-add:NET_RAW \
+  --allow selinux-label-disable \
+  --allow raw-run-args \
+  --forward-agent
+
+# List workspaces and inspect status (text + JSON) and provisioning logs
+sshpod list
+sshpod list --output json
+sshpod status sshpod-test --provider local
+sshpod status sshpod-test --provider local --output json
+sshpod logs sshpod-test --provider local
+
+# Stop, resume, and rebuild
+sshpod down sshpod-test --provider local
+sshpod up sshpod-test --provider local
+sshpod rebuild sshpod-test --provider local \
+  --allow cap-add:NET_RAW \
+  --allow selinux-label-disable \
+  --allow raw-run-args
+
+# SSH-provider Git checkout options (--repo, --name, --ref, --subdir, pull, delete --purge)
+sshpod up https://github.com/sshpod/test.git --provider vm --name sshpod-test --ref main
+sshpod pull sshpod-test --provider vm
+sshpod delete sshpod-test --provider vm --purge
+```
+
+### 4. Sessions & access (`ssh`, `exec`, `customizations`, `ssh-config`)
+
+```sh
+# Run one-off commands with env overrides, Git identity, and agent forwarding
+sshpod exec sshpod-test --provider local -- ./scripts/smoke
+sshpod exec sshpod-test --provider local --env DEMO_VAR=hello -- printenv DEMO_VAR
+sshpod exec sshpod-test --provider local --git-identity -- git config --list --show-origin
+sshpod exec sshpod-test --provider local --forward-agent -- ssh-add -l
+sshpod exec sshpod-test --provider local --no-forward-agent -- env
+
+# Interactive shell (including auto-start from stopped state)
+sshpod ssh sshpod-test --provider local --start --git-identity
+
+# Recovery session (only when devcontainer.json fails to parse/validate; requires automatic UID mapping)
+sshpod ssh sshpod-test --provider local --recover
+sshpod exec sshpod-test --provider local --recover -- head -n 5 .devcontainer/devcontainer.json
+
+# Inspect tool customizations JSON
+sshpod customizations sshpod-test --provider local
+sshpod customizations sshpod-test --provider local --tool vscode
+
+# Print an OpenSSH Host entry (when an SSH server runs inside the container)
+sshpod ssh-config sshpod-test --provider local --port 22 --user vscode --check
+```
+
+### 5. Port publishing & forwarding (`appPort`, `forward`)
+
+Start a test HTTP listener inside the container on port `8080`:
+
+```sh
+sshpod exec sshpod-test --provider local -- python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+In a second terminal on the client:
+
+```sh
+# 1) appPort: reaches container 8080 via provider loopback 127.0.0.1:18081
+curl -I http://127.0.0.1:18081
+
+# 2) forward: forward all declared forwardPorts (8080 and 3000)
+sshpod forward sshpod-test --provider local
+
+# 3) forward: explicit LOCAL:REMOTE mapping with custom close-wait (1-30s)
+sshpod forward sshpod-test --provider local --close-wait 10 18080:8080
+```
+
+### 6. Session secrets (`secret map/unmap/maps`, `secret put/rm`, `status --secrets`)
+
+**Automatic startup mappings** (delivered to `/run/sshpod-secrets/files/<name>` before container hooks):
+
+```sh
+# Create a temporary test file on the client and map it
+printf 'test-vault-secret\n' > /tmp/test-vault-key
+sshpod secret map sshpod-test /tmp/test-vault-key --to /run/sshpod-secrets/files/ansible-vault-key --provider local
+sshpod secret maps sshpod-test --provider local
+
+# Rebuild once if the container was created before any mapping existed, then verify
+sshpod rebuild sshpod-test --provider local \
+  --allow cap-add:NET_RAW \
+  --allow selinux-label-disable \
+  --allow raw-run-args
+sshpod status sshpod-test --provider local --secrets
+sshpod exec sshpod-test --provider local -- ls -la /run/sshpod-secrets/files/ansible-vault-key
+
+# Remove mapping and reconcile
+sshpod secret unmap sshpod-test --to /run/sshpod-secrets/files/ansible-vault-key --provider local
+sshpod up sshpod-test --provider local
+```
+
+**One-time manual delivery** (delivered to the `/run/secrets` tmpfs declared in `mounts`):
+
+```sh
+sshpod secret put sshpod-test /tmp/test-vault-key --to /run/secrets/ansible --provider local
+sshpod status sshpod-test --provider local --secrets --output json
+sshpod exec sshpod-test --provider local -- ls -la /run/secrets/ansible
+sshpod secret rm sshpod-test --to /run/secrets/ansible --provider local
+rm -f /tmp/test-vault-key
+```
+
+### 7. Host-network profile & `--config` selection
+
+```sh
+sshpod up sshpod-hostnet --provider local \
+  --config .devcontainer/host-net/devcontainer.json \
+  --allow host-network \
+  --allow cap-add:NET_RAW \
+  --allow selinux-label-disable
+
+sshpod status sshpod-hostnet --provider local
+sshpod delete sshpod-hostnet --provider local
+```
+
+### Cleanup
+
+```sh
+sshpod delete sshpod-test --provider local
+sshpod provider delete local
 ```

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
+  "name": "sshpod test workspace (host network)",
+  "image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "containerUser": "vscode",
+  "remoteUser": "vscode",
+  "overrideCommand": true,
+  "shutdownAction": "none",
+  "init": true,
+  "capAdd": [
+    "NET_RAW"
+  ],
+  "securityOpt": [
+    "label=disable"
+  ],
+  "runArgs": [
+    "--userns=keep-id",
+    "--network=host"
+  ],
+  "containerEnv": {
+    "SSHPOD_TEST_PROFILE": "smoke",
+    "EDITOR": "nvim",
+    "VISUAL": "nvim",
+    "MISE_DATA_DIR": "/home/vscode/.local/share/mise",
+    "MISE_CONFIG_DIR": "/home/vscode/.config/mise",
+    "MISE_CACHE_DIR": "/home/vscode/.cache/mise",
+    "XDG_RUNTIME_DIR": "/run/user/1000"
+  },
+  "remoteEnv": {
+    "SSHPOD_TEST_WORKSPACE": "${containerWorkspaceFolder}",
+    "PATH": "/home/vscode/.local/bin:/home/vscode/.local/share/mise/shims:${containerEnv:PATH}",
+    "SHELL": "/usr/bin/zsh",
+    "DEVPOD_DOTFILES": "${localEnv:DEVPOD_DOTFILES}",
+    "SSHPOD_SETUP_LOG": "${localEnv:SSHPOD_SETUP_LOG}"
+  },
+  "mounts": [
+    "type=tmpfs,destination=/run/user/1000,tmpfs-size=128m,tmpfs-mode=0700,U=true",
+    "type=tmpfs,destination=/run/secrets,tmpfs-size=16m,tmpfs-mode=0700,U=true"
+  ],
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/sshpod-test,type=bind,z",
+  "workspaceFolder": "/workspaces/sshpod-test",
+  "postCreateCommand": [
+    "/bin/bash",
+    ".devcontainer/postcreate.sh"
+  ],
+  "postStartCommand": [
+    "/bin/sh",
+    ".devcontainer/post-start.sh"
+  ],
+  "postAttachCommand": [
+    "/bin/sh",
+    ".devcontainer/post-attach.sh"
+  ]
+}

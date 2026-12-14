@@ -8,7 +8,8 @@ default:
 check:
     shellcheck scripts/dev-up scripts/smoke .devcontainer/postcreate.sh \
         .devcontainer/post-start.sh .devcontainer/post-attach.sh \
-        .devcontainer/chezmoi-post-apply.sh .devcontainer/configure-git.sh
+        .devcontainer/chezmoi-post-apply.sh .devcontainer/configure-git.sh \
+        .devcontainer/local-tools/install.sh
 
 # Test create, attach, restart, and delete using rootless Podman.
 test:
@@ -19,7 +20,7 @@ test:
         printf 'sshpod executable not found (%s). Install sshpod or set SSHPOD_BIN.\n' "$SSHPOD_BIN" >&2
         exit 1
     fi
-    for tool in podman script timeout; do
+    for tool in podman devcontainer script timeout; do
         if ! command -v "$tool" >/dev/null 2>&1; then
             printf '%s not found. See the README requirements.\n' "$tool" >&2
             exit 1
