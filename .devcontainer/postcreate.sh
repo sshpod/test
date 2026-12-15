@@ -23,7 +23,7 @@ sudo apt-get update
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     curl ca-certificates gnupg unzip zip xz-utils build-essential \
     pkg-config libssl-dev libffi-dev libbz2-dev libreadline-dev \
-    libsqlite3-dev liblzma-dev zlib1g-dev openssh-client rsync \
+    libsqlite3-dev liblzma-dev zlib1g-dev openssh-client openssh-server rsync \
     jq yq make git dnsutils iputils-ping libcap2-bin netcat-openbsd luarocks \
     neovim postgresql-client valkey-tools tig zsh
 
@@ -33,7 +33,7 @@ sudo chsh -s /usr/bin/zsh "$(id -un)"
 mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.copilot" \
     "$HOME/.local/bin" "$HOME/.local/share/mise" "$HOME/.cache/mise" \
     "$HOME/.config/mise"
-install -d -m 700 "$HOME/.ssh" "$HOME/.ssh/sockets"
+install -d -m 700 "$HOME/.ssh" "$HOME/.ssh/sockets" "$HOME/.local/state/sshpod-sshd"
 
 printf '\n%s\n' 'Installing Mise tools'
 if ! command -v mise >/dev/null 2>&1; then

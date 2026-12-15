@@ -10,7 +10,7 @@ sshpod or install Rust.
 Run everything on the Linux host that runs Podman, as your regular account
 without `sudo`. The host needs:
 
-- sshpod (`>= 0.4.2`), installed as described in the next section
+- sshpod (`>= 0.5.0`), installed as described in the next section
 - rootless Podman
 - [`@devcontainers/cli`](https://github.com/devcontainers/cli) (`>= 0.92.0`, `devcontainer` on `PATH`), required for the Dev Container Features declared in `.devcontainer/devcontainer.json`
 - [Just](https://github.com/casey/just), to run the automated test
@@ -40,7 +40,7 @@ Choose one of the following methods.
 nothing is compiled. Install sshpod globally:
 
 ```sh
-mise use -g github:sshpod/sshpod@0.4.2
+mise use -g github:sshpod/sshpod@0.5.0
 ```
 
 Or add it to your global Mise configuration, `~/.config/mise/config.toml`,
@@ -48,7 +48,7 @@ and run `mise install`:
 
 ```toml
 [tools]
-"github:sshpod/sshpod" = "0.4.2"
+"github:sshpod/sshpod" = "0.5.0"
 ```
 
 Don't add sshpod to this checkout's `mise.toml`. That file defines the
@@ -282,22 +282,25 @@ it keeps running when your laptop sleeps, disconnects, or powers off. Pair it
 with [Herdr](https://herdr.dev) to keep interactive terminal and coding-agent
 sessions open across reboots and reconnects:
 
-- **Host-side Herdr (works with this repo out of the box, no `sshd` inside the
-  container required):** add the remote Linux host to Herdr, then attach to the
+- **Container-side Herdr via native OpenSSH `--stdio` (works out of the box —
+  this repo installs `openssh-server` and persists its Ed25519 host key in
+  `sshpod-test-sshd-host-keys`, with no background `sshd` daemon or `socat`):**
+  copy your public keys into `~/.ssh/authorized_keys`, export the OpenSSH host
+  entry, and add the container alias directly to Herdr:
+
+```sh
+ssh-add -L | sshpod exec sshpod-test --provider vm -- \
+  sh -c 'umask 077 && mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" && cat > "$HOME/.ssh/authorized_keys" && chmod 600 "$HOME/.ssh/authorized_keys"'
+sshpod ssh-config sshpod-test --provider vm --stdio --user vscode --forward-agent --check >> ~/.ssh/config
+herdr machine add sshpod-test.vm.sshpod
+```
+
+- **Or host-side Herdr:** add the remote Linux host to Herdr, then attach to the
   running container inside a Herdr pane (`podman exec -it` or `sshpod ssh` if
   sshpod is installed on the host):
 
 ```sh
 herdr machine add your-ssh-alias
-```
-
-- **Container-side Herdr (when your container runs an SSH server and `socat`):**
-  export the workspace's OpenSSH entry and add the container alias directly to
-  Herdr:
-
-```sh
-sshpod ssh-config sshpod-test --provider vm --forward-agent >> ~/.ssh/config
-herdr machine add sshpod-test.vm.sshpod
 ```
 
 When you are done on the remote host, stop the pod or remove both the container
@@ -310,9 +313,9 @@ sshpod delete sshpod-test --provider vm --purge
 
 ---
 
-## Full CLI & Dev Container testing reference (`sshpod 0.4.2`)
+## Full CLI & Dev Container testing reference (`sshpod 0.5.0`)
 
-This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.4.2`.
+This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.5.0`.
 
 ### Index
 
@@ -328,7 +331,7 @@ This section indexes every command listed in `sshpod -h` and explains how `.devc
 
 | Profile | Path | Purpose | Required `--allow` grants |
 | --- | --- | --- | --- |
-| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.4.2` properties (OCI + local `features` including Feature `remoteEnv`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts`, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
+| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.5.0` properties (OCI + local `features` including Feature `remoteEnv`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts` including persistent `sshd -i` host-key volume, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
 | Host network | `.devcontainer/host-net/devcontainer.json` | Exercises `--config`, `--network=host`, and `--userns=keep-id` (kept separate because `--network=host` is mutually exclusive with `forwardPorts`/`appPort`/`forward`, and `--userns=keep-id` disables `--recover`). | `host-network`, `cap-add:NET_RAW`, `selinux-label-disable` |
 
 Notes on `.devcontainer/devcontainer.json`:
@@ -424,7 +427,10 @@ sshpod exec sshpod-test --provider local --recover -- head -n 5 .devcontainer/de
 sshpod customizations sshpod-test --provider local
 sshpod customizations sshpod-test --provider local --tool vscode
 
-# Print an OpenSSH Host entry (when an SSH server runs inside the container)
+# Print an OpenSSH Host entry using native sshd -i (--stdio, no background daemon or socat)
+sshpod ssh-config sshpod-test --provider local --stdio --user vscode --forward-agent --check
+
+# Or relay to an existing loopback SSH server (--port)
 sshpod ssh-config sshpod-test --provider local --port 22 --user vscode --check
 ```
 

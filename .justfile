@@ -62,6 +62,7 @@ test:
         sh -c 'test -s "$HOME/.zshrc" && test "$(chezmoi git -- remote get-url origin)" = https://github.com/nbari/dotfiles-devpod.git'
     "$SSHPOD_BIN" exec "$test_workspace" --provider "$SSHPOD_PROVIDER" -- mise run ansible:check
     "$SSHPOD_BIN" exec "$test_workspace" --provider "$SSHPOD_PROVIDER" -- mise run tofu:check
+    "$SSHPOD_BIN" ssh-config "$test_workspace" --provider "$SSHPOD_PROVIDER" --stdio --user vscode --check >/dev/null
 
     printf '%s\n' 'exit 0' |
         SHELL=/bin/sh timeout 30 script -qec '"$SSHPOD_BIN" ssh "$test_workspace" --provider "$SSHPOD_PROVIDER"' /dev/null
@@ -115,6 +116,7 @@ test-ssh host repo="https://github.com/sshpod/test.git":
     "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- mise run env
     "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- mise run ansible:check
     "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- mise run tofu:check
+    "$SSHPOD_BIN" ssh-config "$test_workspace" --provider "$provider" --stdio --user vscode --check >/dev/null
 
     "$SSHPOD_BIN" down "$test_workspace" --provider "$provider"
     "$SSHPOD_BIN" up "$test_workspace" --provider "$provider"

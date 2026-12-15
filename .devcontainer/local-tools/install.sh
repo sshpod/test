@@ -23,3 +23,4 @@ install -d -o vscode -g vscode \
     /home/vscode/.codex \
     /home/vscode/.claude \
     /home/vscode/.copilot
+install -d -m 0700 -o vscode -g vscode /home/vscode/.local/state/sshpod-sshd

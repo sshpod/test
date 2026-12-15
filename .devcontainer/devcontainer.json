@@ -102,6 +102,11 @@
       "source": "infra-ssh-known-hosts",
       "target": "/home/vscode/.local/state/ssh",
       "type": "volume"
+    },
+    {
+      "source": "sshpod-test-sshd-host-keys",
+      "target": "/home/vscode/.local/state/sshpod-sshd",
+      "type": "volume"
     }
   ],
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/sshpod-test,type=bind,z",
