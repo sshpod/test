@@ -10,7 +10,7 @@ sshpod or install Rust.
 Run everything on the Linux host that runs Podman, as your regular account
 without `sudo`. The host needs:
 
-- sshpod (`>= 0.4.1`), installed as described in the next section
+- sshpod (`>= 0.4.2`), installed as described in the next section
 - rootless Podman
 - [`@devcontainers/cli`](https://github.com/devcontainers/cli) (`>= 0.92.0`, `devcontainer` on `PATH`), required for the Dev Container Features declared in `.devcontainer/devcontainer.json`
 - [Just](https://github.com/casey/just), to run the automated test
@@ -40,7 +40,7 @@ Choose one of the following methods.
 nothing is compiled. Install sshpod globally:
 
 ```sh
-mise use -g github:sshpod/sshpod@0.4.1
+mise use -g github:sshpod/sshpod@0.4.2
 ```
 
 Or add it to your global Mise configuration, `~/.config/mise/config.toml`,
@@ -48,7 +48,7 @@ and run `mise install`:
 
 ```toml
 [tools]
-"github:sshpod/sshpod" = "0.4.1"
+"github:sshpod/sshpod" = "0.4.2"
 ```
 
 Don't add sshpod to this checkout's `mise.toml`. That file defines the
@@ -229,11 +229,8 @@ your laptop. Pass the repository URL directly to `sshpod up`, and sshpod clones
 it into a managed checkout under `~/.local/share/sshpod/workspaces/` on
 whichever provider you target—locally or on a remote Linux host over SSH.
 
-> **Note:** Managed Git checkouts on `local` providers require a build that
-> includes [sshpod#71](https://github.com/sshpod/sshpod/issues/71) (on `0.4.1`,
-> clone locally first and use `./scripts/dev-up` as shown above). Both providers
-> need Git, rootless Podman, and `@devcontainers/cli` (`>= 0.92.0`) for the
-> Features declared in `.devcontainer/devcontainer.json`.
+> **Note:** Both providers need Git, rootless Podman, and `@devcontainers/cli`
+> (`>= 0.92.0`) for the Features declared in `.devcontainer/devcontainer.json`.
 
 ### Option A: Local provider directly from Git
 
@@ -313,9 +310,9 @@ sshpod delete sshpod-test --provider vm --purge
 
 ---
 
-## Full CLI & Dev Container testing reference (`sshpod 0.4.1`)
+## Full CLI & Dev Container testing reference (`sshpod 0.4.2`)
 
-This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.4.1`.
+This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.4.2`.
 
 ### Index
 
@@ -331,7 +328,7 @@ This section indexes every command listed in `sshpod -h` and explains how `.devc
 
 | Profile | Path | Purpose | Required `--allow` grants |
 | --- | --- | --- | --- |
-| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.4.1` properties (OCI + local `features` including Feature `remoteEnv`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts`, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
+| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.4.2` properties (OCI + local `features` including Feature `remoteEnv`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts`, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
 | Host network | `.devcontainer/host-net/devcontainer.json` | Exercises `--config`, `--network=host`, and `--userns=keep-id` (kept separate because `--network=host` is mutually exclusive with `forwardPorts`/`appPort`/`forward`, and `--userns=keep-id` disables `--recover`). | `host-network`, `cap-add:NET_RAW`, `selinux-label-disable` |
 
 Notes on `.devcontainer/devcontainer.json`:
