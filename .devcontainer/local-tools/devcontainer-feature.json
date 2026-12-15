@@ -13,5 +13,8 @@
   "init": true,
   "containerEnv": {
     "SSHPOD_LOCAL_FEATURE": "enabled"
+  },
+  "remoteEnv": {
+    "LOCAL_FEATURE_ENV": "from-local-feature"
   }
 }

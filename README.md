@@ -10,7 +10,7 @@ sshpod or install Rust.
 Run everything on the Linux host that runs Podman, as your regular account
 without `sudo`. The host needs:
 
-- sshpod (`>= 0.4.0`), installed as described in the next section
+- sshpod (`>= 0.4.1`), installed as described in the next section
 - rootless Podman
 - [`@devcontainers/cli`](https://github.com/devcontainers/cli) (`>= 0.92.0`, `devcontainer` on `PATH`), required for the Dev Container Features declared in `.devcontainer/devcontainer.json`
 - [Just](https://github.com/casey/just), to run the automated test
@@ -40,7 +40,7 @@ Choose one of the following methods.
 nothing is compiled. Install sshpod globally:
 
 ```sh
-mise use -g github:sshpod/sshpod@0.4.0
+mise use -g github:sshpod/sshpod@0.4.1
 ```
 
 Or add it to your global Mise configuration, `~/.config/mise/config.toml`,
@@ -48,7 +48,7 @@ and run `mise install`:
 
 ```toml
 [tools]
-"github:sshpod/sshpod" = "0.4.0"
+"github:sshpod/sshpod" = "0.4.1"
 ```
 
 Don't add sshpod to this checkout's `mise.toml`. That file defines the
@@ -231,9 +231,9 @@ sshpod exec sshpod-test --provider example-ssh -- ./scripts/smoke
 
 ---
 
-## Full CLI & Dev Container testing reference (`sshpod 0.4.0`)
+## Full CLI & Dev Container testing reference (`sshpod 0.4.1`)
 
-This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.4.0`.
+This section indexes every command listed in `sshpod -h` and explains how `.devcontainer/devcontainer.json` exercises the options supported by `sshpod 0.4.1`.
 
 ### Index
 
@@ -249,13 +249,13 @@ This section indexes every command listed in `sshpod -h` and explains how `.devc
 
 | Profile | Path | Purpose | Required `--allow` grants |
 | --- | --- | --- | --- |
-| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.4.0` properties (OCI + local `features`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts`, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
+| Primary (default) | `.devcontainer/devcontainer.json` | Exercises all compatible `sshpod 0.4.1` properties (OCI + local `features` including Feature `remoteEnv`, `overrideFeatureInstallOrder`, `init`, `capAdd`, `securityOpt`, vetted `runArgs`, `mounts`, `remoteEnv`, `userEnvProbe`, `forwardPorts`, `portsAttributes`, `otherPortsAttributes`, `appPort`, `hostRequirements`, all lifecycle hooks, `waitFor`, `customizations`, `secrets` metadata) plus automatic UID mapping (`--recover`). | `cap-add:NET_RAW`, `selinux-label-disable`, `raw-run-args` |
 | Host network | `.devcontainer/host-net/devcontainer.json` | Exercises `--config`, `--network=host`, and `--userns=keep-id` (kept separate because `--network=host` is mutually exclusive with `forwardPorts`/`appPort`/`forward`, and `--userns=keep-id` disables `--recover`). | `host-network`, `cap-add:NET_RAW`, `selinux-label-disable` |
 
 Notes on `.devcontainer/devcontainer.json`:
 
 - Uses `"type=tmpfs,destination=/run/user/1000,tmpfs-size=128m,tmpfs-mode=0700,U=true"` and `"type=tmpfs,destination=/run/secrets,tmpfs-size=16m,tmpfs-mode=0700,U=true"` in `"mounts"` (`runArgs` only accepts typed runtime flags and vetted raw options), plus `"type=tmpfs,destination=/tmp,tmpfs-mode=1777"` so `/tmp` keeps sticky `1777` permissions after multi-Feature Podman builds.
-- Uses an OCI Feature (`ghcr.io/devcontainers/features/github-cli:1`) and a local Feature (`./local-tools` in `.devcontainer/local-tools/`, which also pre-creates nested volume parent directories owned by `vscode`). Install `@devcontainers/cli` (`>= 0.92.0`) on the provider before running `up`.
+- Uses an OCI Feature (`ghcr.io/devcontainers/features/github-cli:1`) and a local Feature (`./local-tools` in `.devcontainer/local-tools/`, which also sets `remoteEnv` `LOCAL_FEATURE_ENV` verified by `./scripts/smoke` and pre-creates nested volume parent directories owned by `vscode`). Install `@devcontainers/cli` (`>= 0.92.0`) on the provider before running `up`.
 - Automatic client secret file delivery uses `sshpod secret map` under `/run/sshpod-secrets/files/`; one-time manual delivery uses `sshpod secret put` under `/run/secrets/`.
 - Uses top-level `init`, `capAdd`, and `securityOpt`, vetted `runArgs` (`--shm-size`, `--pids-limit`, `--ulimit`, `--hostname`), and omits `--network=host` and `--userns=keep-id` so `forwardPorts`, `appPort`, `sshpod forward`, and `--recover` all work out of the box.
 - Keeps `SSHPOD_TEST_PROFILE`, `SSHPOD_TEST_WORKSPACE`, `post-attach.sh`, and `DEVPOD_DOTFILES`/`SSHPOD_SETUP_LOG` compatible with `./scripts/smoke`; use `sshpod ssh --git-identity` / `sshpod exec --git-identity` to supply Git identity per session.

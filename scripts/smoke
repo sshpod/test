@@ -9,6 +9,9 @@ fail() {
 [ "${SSHPOD_TEST_PROFILE:-}" = smoke ] || fail 'Missing container environment'
 [ "$(pwd -P)" = "${SSHPOD_TEST_WORKSPACE:-}" ] || fail 'Unexpected workspace directory'
 [ "$(id -un)" = vscode ] || fail 'Expected to run as the vscode user'
+if [ -f /etc/sshpod-local-feature ]; then
+    [ "${LOCAL_FEATURE_ENV:-}" = from-local-feature ] || fail 'Missing local Feature remoteEnv'
+fi
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sshpod-test"
 [ -f "$state_dir/created" ] || fail 'Missing postCreateCommand marker'
 [ -f "$state_dir/started" ] || fail 'Missing postStartCommand marker'
