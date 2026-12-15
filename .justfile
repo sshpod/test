@@ -76,3 +76,49 @@ test:
 
     trap - EXIT
     cleanup
+
+# Test create, smoke checks, restart, and delete --purge on a remote SSH provider.
+test-ssh host repo="https://github.com/sshpod/test.git":
+    #!/bin/sh
+    set -eu
+
+    if ! command -v "$SSHPOD_BIN" >/dev/null 2>&1; then
+        printf 'sshpod executable not found (%s). Install sshpod or set SSHPOD_BIN.\n' "$SSHPOD_BIN" >&2
+        exit 1
+    fi
+
+    XDG_CONFIG_HOME=$(mktemp -d /tmp/sshpod-ssh-example.XXXXXXXX)
+    export XDG_CONFIG_HOME
+    provider=remote-test
+    suffix=$(printf '%s' "${XDG_CONFIG_HOME##*.}" | tr '[:upper:]' '[:lower:]')
+    test_workspace="sshpod-test-$suffix"
+
+    cleanup() {
+        if "$SSHPOD_BIN" delete "$test_workspace" --provider "$provider" --purge --force; then
+            rm -rf -- "$XDG_CONFIG_HOME"
+        else
+            printf 'Cleanup failed. Test config kept in %s\n' "$XDG_CONFIG_HOME" >&2
+            return 1
+        fi
+    }
+
+    "$SSHPOD_BIN" provider add "$provider" --type ssh --host "{{host}}"
+    "$SSHPOD_BIN" doctor --provider "$provider"
+    trap cleanup EXIT
+
+    "$SSHPOD_BIN" up "{{repo}}" --provider "$provider" --name "$test_workspace" \
+        --allow cap-add:NET_RAW \
+        --allow selinux-label-disable \
+        --allow raw-run-args
+    "$SSHPOD_BIN" status "$test_workspace" --provider "$provider"
+    "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- ./scripts/smoke
+    "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- mise run env
+    "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- mise run ansible:check
+    "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- mise run tofu:check
+
+    "$SSHPOD_BIN" down "$test_workspace" --provider "$provider"
+    "$SSHPOD_BIN" up "$test_workspace" --provider "$provider"
+    "$SSHPOD_BIN" exec "$test_workspace" --provider "$provider" -- ./scripts/smoke
+
+    trap - EXIT
+    cleanup

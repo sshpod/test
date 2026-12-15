@@ -90,6 +90,16 @@ interactive attach, stop/start, the local Ansible playbook, and the OpenTofu
 example, and then deletes the container. Run `just check` separately to lint
 the scripts with ShellCheck.
 
+To run the same verification against a remote Linux host over SSH (cloning the
+repository directly on the remote host and cleaning up with `delete --purge`),
+run:
+
+```sh
+just test-ssh your-ssh-alias
+# Or pass an SSH Git URL explicitly:
+just test-ssh your-ssh-alias git@github.com:sshpod/test.git
+```
+
 ## 1. Connect to the Linux host for manual testing
 
 From your client machine, connect as the user who will run Podman. Replace
@@ -211,22 +221,94 @@ dotfiles and run the Git identity check from inside the container, run:
 chezmoi --config .devcontainer/chezmoi.toml apply
 ```
 
-## Test a repository URL later
+## Git-first workflow: run local or remote without a manual clone
 
-The launcher exercises the files in the current checkout. Once the example is
-published, register an SSH provider from your client machine and try a fresh
-workspace with `--repo`. The SSH host needs Git, rootless Podman,
-`@devcontainers/cli` (`>= 0.92.0`), and access to the repository and the image
-registry.
+One of the main advantages of sshpod is that your code can stay in Git (for
+example `git@github.com:sshpod/test.git`) without maintaining manual clones on
+your laptop. Pass the repository URL directly to `sshpod up`, and sshpod clones
+it into a managed checkout under `~/.local/share/sshpod/workspaces/` on
+whichever provider you target—locally or on a remote Linux host over SSH.
+
+> **Note:** Managed Git checkouts on `local` providers require a build that
+> includes [sshpod#71](https://github.com/sshpod/sshpod/issues/71) (on `0.4.1`,
+> clone locally first and use `./scripts/dev-up` as shown above). Both providers
+> need Git, rootless Podman, and `@devcontainers/cli` (`>= 0.92.0`) for the
+> Features declared in `.devcontainer/devcontainer.json`.
+
+### Option A: Local provider directly from Git
+
+Register a local provider once and start the workspace from any directory:
 
 ```sh
-sshpod provider add example-ssh --type ssh --host your-ssh-alias
-sshpod up sshpod-test --provider example-ssh \
-  --repo https://github.com/sshpod/test.git \
+sshpod provider add local --type local
+
+sshpod up git@github.com:sshpod/test.git --provider local --name sshpod-test \
   --allow cap-add:NET_RAW \
   --allow selinux-label-disable \
   --allow raw-run-args
-sshpod exec sshpod-test --provider example-ssh -- ./scripts/smoke
+
+sshpod status sshpod-test --provider local
+sshpod exec sshpod-test --provider local -- ./scripts/smoke
+sshpod ssh sshpod-test --provider local
+```
+
+Update a clean managed checkout or tear down both the container and the managed
+clone when finished:
+
+```sh
+sshpod pull sshpod-test --provider local
+sshpod delete sshpod-test --provider local --purge
+```
+
+### Option B: Remote SSH provider directly from Git (with Herdr persistence)
+
+Register any Linux server or VM from your `~/.ssh/config`, verify it with
+`doctor`, and launch the exact same repository remotely—nothing needs to be
+cloned on your laptop:
+
+```sh
+sshpod provider add vm --type ssh --host your-ssh-alias
+sshpod doctor --provider vm
+
+sshpod up git@github.com:sshpod/test.git --provider vm --name sshpod-test \
+  --allow cap-add:NET_RAW \
+  --allow selinux-label-disable \
+  --allow raw-run-args
+
+sshpod status sshpod-test --provider vm
+sshpod exec sshpod-test --provider vm -- ./scripts/smoke
+sshpod ssh sshpod-test --provider vm
+```
+
+Because the pod runs on the remote Linux host (with `"shutdownAction": "none"`),
+it keeps running when your laptop sleeps, disconnects, or powers off. Pair it
+with [Herdr](https://herdr.dev) to keep interactive terminal and coding-agent
+sessions open across reboots and reconnects:
+
+- **Host-side Herdr (works with this repo out of the box, no `sshd` inside the
+  container required):** add the remote Linux host to Herdr, then attach to the
+  running container inside a Herdr pane (`podman exec -it` or `sshpod ssh` if
+  sshpod is installed on the host):
+
+```sh
+herdr machine add your-ssh-alias
+```
+
+- **Container-side Herdr (when your container runs an SSH server and `socat`):**
+  export the workspace's OpenSSH entry and add the container alias directly to
+  Herdr:
+
+```sh
+sshpod ssh-config sshpod-test --provider vm --forward-agent >> ~/.ssh/config
+herdr machine add sshpod-test.vm.sshpod
+```
+
+When you are done on the remote host, stop the pod or remove both the container
+and its managed remote checkout:
+
+```sh
+sshpod down sshpod-test --provider vm
+sshpod delete sshpod-test --provider vm --purge
 ```
 
 ---
@@ -317,8 +399,9 @@ sshpod rebuild sshpod-test --provider local \
   --allow selinux-label-disable \
   --allow raw-run-args
 
-# SSH-provider Git checkout options (--repo, --name, --ref, --subdir, pull, delete --purge)
-sshpod up https://github.com/sshpod/test.git --provider vm --name sshpod-test --ref main
+# Managed Git checkout options on local or SSH providers (--repo, --name, --ref, --subdir, pull, delete --purge)
+sshpod up git@github.com:sshpod/test.git --provider local --name sshpod-test --ref main
+sshpod up git@github.com:sshpod/test.git --provider vm --name sshpod-test --ref main
 sshpod pull sshpod-test --provider vm
 sshpod delete sshpod-test --provider vm --purge
 ```
