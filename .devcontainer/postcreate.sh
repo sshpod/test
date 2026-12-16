@@ -55,7 +55,7 @@ grep -qxF -f /etc/profile.d/mise.sh "$HOME/.zshenv" 2>/dev/null ||
     cat /etc/profile.d/mise.sh >> "$HOME/.zshenv"
 
 printf '\n%s\n' 'Applying dotfiles with Chezmoi'
-dotfiles_repo="${DEVPOD_DOTFILES:-https://github.com/nbari/dotfiles-devpod.git}"
+dotfiles_repo="${DEVPOD_DOTFILES:-https://github.com/sshpod/dotfiles.git}"
 mise exec -- chezmoi init --apply --force -- "$dotfiles_repo"
 
 if [[ -n "${GIT_USER_NAME:-}" && -n "${GIT_USER_EMAIL:-}" ]]; then

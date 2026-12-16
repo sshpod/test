@@ -100,6 +100,14 @@ just test-ssh your-ssh-alias
 just test-ssh your-ssh-alias git@github.com:sshpod/test.git
 ```
 
+To verify the optional `sshpod-agent` integration (`status --health`,
+`monitor --once`, `--sshpod-agent` embedded SSH, and shared host-key switching
+back to native OpenSSH `--stdio`), run:
+
+```sh
+just test-agent
+```
+
 ## 1. Connect to the Linux host for manual testing
 
 From your client machine, connect as the user who will run Podman. Replace
@@ -212,7 +220,7 @@ Inside the container, set `GIT_USER_NAME` and `GIT_USER_EMAIL` and run
 `./.devcontainer/configure-git.sh` to set the container user's Git identity.
 
 The creation hook installs Chezmoi through Mise and applies the
-[`nbari/dotfiles-devpod`](https://github.com/nbari/dotfiles-devpod) dotfiles.
+[`sshpod/dotfiles`](https://github.com/sshpod/dotfiles) dotfiles.
 To use another dotfiles repository, export `DEVPOD_DOTFILES` on the provider
 before starting a new workspace or rebuilding. To reapply the configured
 dotfiles and run the Git identity check from inside the container, run:
